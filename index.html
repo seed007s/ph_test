@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🕵️ 색깔탐정 AI</title>
+    <!-- 외부 필수 라이브러리 CDN 로드 (AI 모델링, 폭죽 효과, 화면 캡처용) -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    
+    <style>
+        /* --- [디자인 컨셉] 밝고 재미있는 AI 과학 실험실 --- */
+        :root {
+            --bg-gradient: linear-gradient(135deg, #e0f2fe 0%, #chf0ff 100%); /* 밝은 하늘색 그라데이션 */
+            --primary: #4a90e2;
+            --acid-color: #FF7AA2;  /* 산성 파스텔 핑크 */
+            --neutral-color: #A77BFF; /* 중성 파스텔 보라 */
+            --base-color: #42C98F;    /* 염기성 파스텔 그린 */
+            --text-color: #333333;
+            --card-bg: #ffffff;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: 'NanumSquareRound', 'Malgun Gothic', sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background: var(--bg-gradient);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 850px;
+            background: var(--card-bg);
+            border-radius: 30px;
+            padding: 35px;
+            box-shadow: 0 12px 36px rgba(0,0,0,0.08);
+            text-align: center;
+            position: relative;
+            border: 4px solid #fff;
+        }
+
+        h1 { font-size: 2.4rem; color: var(--primary); margin-bottom: 10px; }
+        h2 { font-size: 1.8rem; color: #444; }
+        p { font-size: 1.2rem; line-height: 1.6; color: #666; }
+        
+        /* 초등학생 눈높이에 맞춘 둥글고 큰 버튼 스타일 */
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 16px 36px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 12px rgba(74,144,226,0.3);
+            transition: all 0.2s ease-in-out;
+            margin: 10px;
+        }
+        button:hover { transform: translateY(-3px); box-shadow: 0 8px 18px rgba(74,144,226,0.4); }
+        button:active { transform: translateY(1px); }
+        button.secondary { background-color: #94a3b8; box-shadow: 0 4px 10px rgba(148,163,184,0.3); }
+        button.success-btn { background-color: #22c55e; box-shadow: 0 4px 10px rgba(34,197,94,0.3); }
+
+        /* 인증서 보러가기 강조용 펄스 애니메이션 */
+        .cert-go-btn {
+            background-color: #f59e0b;
+            box-shadow: 0 5px 15px rgba(245,158,11,0.4);
+            animation: pulseEffect 1.5s infinite;
+        }
+        @keyframes pulseEffect {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.04); }
+            100% { transform: scale(1); }
+        }
+
+        /* 상단 설정 바 */
+        .utility-bar {
+            width: 100%;
+            max-width: 850px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+            gap: 10px;
+        }
+        .util-btn { padding: 8px 16px; font-size: 0.9rem; background: #fff; color: #555; border: 1px solid #ddd; border-radius: 12px; }
+
+        /* 스텝 페이지 구조 */
+        .step { display: none; }
+        .step.active { display: block; animation: slideUp 0.4s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* 성질 카드 및 입력 폼 레이아웃 */
+        .badge-grid { display: flex; justify-content: center; gap: 20px; margin: 20px 0; }
+        .color-badge { font-size: 1.3rem; font-weight: bold; padding: 15px 25px; border-radius: 20px; color: white; box-shadow: 0 4px 8px rgba(0,0,0,0.05); }
+        .bg-acid { background-color: var(--acid-color); }
+        .bg-neutral { background-color: var(--neutral-color); }
+        .bg-base { background-color: var(--base-color); }
+
+        .input-group {
+            border: 3px solid #eee; border-radius: 24px; padding: 22px; margin: 20px 0; text-align: left; background: #fcfcfc;
+        }
+        .input-group.name-group { border-color: #38bdf8; background: #f0f9ff; }
+        .input-group.acid-group { border-color: var(--acid-color); background: #fff5f7; }
+        .input-group.neutral-group { border-color: var(--neutral-color); background: #faf5ff; }
+        .input-group.base-group { border-color: var(--base-color); background: #f0fdf4; }
+        
+        .single-input, textarea {
+            width: 100%; padding: 14px; font-size: 1.1rem; border: 2px solid #e2e8f0; border-radius: 14px; margin-top: 10px; resize: none;
+        }
+        textarea { height: 80px; }
+        .stt-btn { background-color: #0ea5e9; font-size: 0.95rem; padding: 8px 16px; float: right; margin-top: -5px; box-shadow: none; }
+
+        /* 모델 입력 */
+        .model-input { width: 75%; padding: 14px; font-size: 1.1rem; border: 3px solid #cbd5e1; border-radius: 14px; margin: 15px 0; }
+        .status-badge { display: inline-block; padding: 10px 20px; background: #e2e8f0; border-radius: 50px; font-weight: bold; margin-top: 10px; }
+        .status-badge.success { background: #dcfce7; color: #15803d; border: 2px solid #bbf7d0; }
+
+        /* 실시간 분석 창 레이아웃 */
+        .recognition-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-top: 20px; }
+        .cam-box { position: relative; width: 340px; height: 260px; background: #1e293b; border-radius: 20px; overflow: hidden; border: 5px solid var(--primary); }
+        video { width: 100%; height: 100%; object-fit: cover; }
+        
+        .result-box { flex: 1; min-width: 290px; text-align: left; background: #f8fafc; padding: 20px; border-radius: 20px; border: 2px solid #e2e8f0; }
+        .progress-bar { background: #e2e8f0; border-radius: 10px; height: 18px; margin-bottom: 12px; overflow: hidden; }
+        .progress-fill { height: 100%; width: 0%; transition: width 0.1s linear; }
+        
+        /* AI 확정 결과 알림창 */
+        .output-display {
+            margin-top: 25px; padding: 25px; border-radius: 24px; background: #fef08a;
+            border: 3px dashed #ca8a04; min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .output-display.card-active { animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+        .big-emoji { font-size: 4.2rem; transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .big-emoji.bounce { transform: scale(1.35); }
+
+        .result-desc-card {
+            background: #ffffff; border-radius: 16px; padding: 15px 25px; margin-top: 15px;
+            max-width: 90%; font-size: 1.3rem; font-weight: bold; border: 3px solid #e2e8f0; box-shadow: 0 4px 6px rgba(0,0,0,0.03);
+        }
+
+        /* 챌린지 성공 상황 보드 */
+        .challenge-board { display: flex; justify-content: center; gap: 12px; margin: 20px 0; }
+        .sticker { padding: 10px 22px; background: #f1f5f9; border-radius: 50px; font-size: 1.1rem; color: #94a3b8; font-weight: bold; border: 2px solid #e2e8f0; }
+        .sticker.complete { background: #fef9c3; color: #ca8a04; border-color: #fde047; }
+
+        /* 상장 형태의 인증서 디자인 */
+        .certificate { border: 12px double #f59e0b; padding: 45px 25px; background: #fffbeb; border-radius: 24px; margin-bottom: 25px; }
+        .cert-title { font-size: 2.8rem; color: #b45309; margin-bottom: 20px; font-weight: 900; }
+        .cert-name { font-size: 2rem; border-bottom: 3px solid #451a03; padding-bottom: 6px; display: inline-block; margin-bottom: 25px; color: #451a03; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <!-- 상단 툴 바 -->
+    <div class="utility-bar">
+        <select id="cameraSelect" onchange="changeCamera()" class="util-btn" style="max-width: 250px;"><option>카메라 로드 중...</option></select>
+        <div>
+            <button class="util-btn" onclick="toggleFullScreen()">전체화면 🖥️</button>
+            <button class="util-btn" onclick="resetAllData()" style="color:#ef4444; font-weight:bold;">다시 시작 🔄</button>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <!-- STEP 0: 프로젝트 소개 및 이름 입력 -->
+        <div id="step0" class="step active">
+            <h1>🕵️ 색깔탐정 AI</h1>
+            <p style="font-size:1.25rem;">천연지시약은 용액의 성질에 따라 색깔이 달라집니다.<br>
+            오늘은 AI에게 색깔을 학습시키고 용액의 성질을 맞히는 멋진 <b>과학 탐정</b>이 되어봅시다!</p>
+            
+            <!-- 이름 입력 박스 -->
+            <div class="input-group name-group">
+                <strong>📛 탐정의 이름을 입력하세요</strong>
+                <button class="stt-btn" onclick="startSTT('detectiveName')">🎤 음성 입력</button>
+                <input type="text" id="detectiveName" class="single-input" placeholder="이름을 입력하거나 음성 버튼을 눌러 말해주세요.">
+            </div>
+
+            <hr style="border: 1px dashed #e2e8f0; margin:25px 0;">
+            <h3>🔬 우리가 함께 찾아낼 용액의 성질들</h3>
+            <div class="badge-grid">
+                <span class="color-badge bg-acid">🩷 산성</span>
+                <span class="color-badge bg-neutral">💜 중성</span>
+                <span class="color-badge bg-base">💚 염기성</span>
+            </div>
+            <br>
+            <button onclick="saveNameAndGoNext()">실험실 입장하기 🚀</button>
+        </div>
+
+        <!-- STEP 1: 용액 설명 만들기 -->
+        <div id="step1" class="step">
+            <h2>✍️ 용액 설명 카드 만들기</h2>
+            <p><span id="welcomeName" style="color:var(--primary); font-weight:bold;"></span> 탐정님! 성질에 알맞은 특징이나 설명을 입력해보세요.</p>
+            
+            <!-- 산성 입력 -->
+            <div class="input-group acid-group">
+                <strong>🩷 산성 용액 설명</strong> (예시: 산성 용액은 신맛이 나요.)
+                <button class="stt-btn" onclick="startSTT('acidText')">🎤 음성 입력</button>
+                <textarea id="acidText" placeholder="설명을 입력하세요..."></textarea>
+            </div>
+            <!-- 중성 입력 -->
+            <div class="input-group neutral-group">
+                <strong>💜 중성 용액 설명</strong> (예시: 중성은 산성과 염기성의 중간이에요.)
+                <button class="stt-btn" onclick="startSTT('neutralText')">🎤 음성 입력</button>
+                <textarea id="neutralText" placeholder="설명을 입력하세요..."></textarea>
+            </div>
+            <!-- 염기성 입력 -->
+            <div class="input-group base-group">
+                <strong>💚 염기성 용액 설명</strong> (예시: 염기성은 비누와 비슷한 성질이 있어요.)
+                <button class="stt-btn" onclick="startSTT('baseText')">🎤 음성 입력</button>
+                <textarea id="baseText" placeholder="설명을 입력하세요..."></textarea>
+            </div>
+
+            <button class="secondary" onclick="goStep(0)">이전으로</button>
+            <button onclick="saveSentences(); goStep(2);">설명 저장하고 다음으로 ➡️</button>
+        </div>
+
+        <!-- STEP 2: Teachable Machine 연결 -->
+        <div id="step2" class="step">
+            <h2>🔗 AI 탐정 모델 연결하기</h2>
+            <p>티처블 머신에서 학습 완료한 <b>이미지 모델 주소(URL)</b>를 넣어주세요.<br>
+            <small style="color:#ef4444; font-weight:bold;">* 모델 클래스 이름 필수: <b>산성, 중성, 염기성</b></small></p>
+            
+            <input type="text" id="modelUrlInput" class="model-input" placeholder="https://teachablemachine.withgoogle.com/models/xxxxx/">
+            <br>
+            <button onclick="loadTMModel()">[모델 불러오기]</button>
+            <br>
+            <div id="modelStatus" class="status-badge">⏳ 모델 링크를 입력하고 버튼을 눌러주세요.</div>
+            <br><br>
+            <button class="secondary" onclick="goStep(1)">이전으로</button>
+            <button id="btnGoToStep3" onclick="goStep(3)" style="display:none; background-color:#22c55e;">🕵️ 색깔 탐정 시작하기 🎥</button>
+        </div>
+
+        <!-- STEP 3: 실시간 색깔 분석 -->
+        <div id="step3" class="step">
+            <h2>🎥 실시간 색깔 분석 실험실</h2>
+            <p>지시약 색깔 용액을 카메라 가까이 보여주면 AI 탐정이 성질을 구별합니다!</p>
+
+            <!-- 챌린지 달성 현황판 -->
+            <div class="challenge-board">
+                <div id="sticker-acid" class="sticker">⚪ 산성 분석 전</div>
+                <div id="sticker-neutral" class="sticker">⚪ 중성 분석 전</div>
+                <div id="sticker-base" class="sticker">⚪ 염기성 분석 전</div>
+            </div>
+
+            <div class="recognition-container">
+                <!-- 카메라 피드 -->
+                <div class="cam-box">
+                    <video id="webcamVideo" autoplay playsinline muted></video>
+                </div>
+                <!-- 예측 확률 리스트 -->
+                <div class="result-box">
+                    <h3 style="margin-top:0; color:#1e293b;">📊 AI 예측 확률</h3>
+                    <div id="probability-display-list"></div>
+                </div>
+            </div>
+
+            <!-- AI 실시간 판정 종합 카드 알림판 -->
+            <div class="output-display" id="outputDisplay">
+                <div id="feedbackEmoji" class="big-emoji">🤔</div>
+                <div id="feedbackText" style="font-size:1.25rem; font-weight:bold; margin-top:10px; white-space:pre-line;">분석 중입니다.<br>용액을 카메라 가까이 보여주세요.</div>
+                <div id="resultCardDesc" class="result-desc-card" style="display:none;"></div>
+            </div>
+            <br>
+            
+            <div>
+                <button class="secondary" onclick="stopWebcam(); goStep(2);">이전으로</button>
+                <!-- 요구사항: 3개 모두 성공 시 멈추지 않고 계속 인식 가능하며 원할 때만 인증서로 이동하는 버튼 제공 -->
+                <button id="btnGoToCert" class="cert-go-btn" onclick="goToCertificatePage();" style="display:none;">👑 과학탐정 인증서 발급받기</button>
+            </div>
+        </div>
+
+        <!-- STEP 4: 과학탐정 인증서 -->
+        <div id="step4" class="step">
+            <div id="certificateCaptureArea" class="certificate">
+                <div class="cert-title">🏆 과학탐정 인증서</div>
+                <div class="cert-name">이름: <span id="certNameSlot"></span></div>
+                <h2 style="color:#451a03; margin-top:10px;">위 탐정은 훌륭합니다!</h2>
+                <p style="font-size:1.35rem; font-weight:bold; color:#78350f; padding:0 20px; line-height:1.8;">
+                    위 학생은 인공지능(AI) 기술을 활용하여<br>
+                    천연지시약의 색깔을 학습시키고 용액의 성질을 명확하게 분석해 낸<br>
+                    최고의 <b>[과학탐정]</b>임을 인정하므로 이 인증서를 수여합니다.
+                </p>
+                <div style="font-size:4.5rem; margin-top:20px;">🕵️‍♂️✨🧪🎖️</div>
+            </div>
+            <br>
+            <button class="success-btn" onclick="downloadCertificateImage()">🖼️ 인증서 사진파일로 저장하기</button>
+            <button onclick="resetAllData()">처음부터 다시 하기 🔄</button>
+        </div>
+
+    </div>
+
+    <!-- 오디오 효과음 선언 리소스 -->
+    <audio id="sndSuccess" src="https://assets.mixkit.co/active_storage/sfx/2019/2019-84.wav" preload="auto"></audio>
+    <audio id="sndFanfare" src="https://assets.mixkit.co/active_storage/sfx/2018/2018-84.wav" preload="auto"></audio>
+
+    <script>
+        // --- 전역 시스템 상태 관리 변수 ---
+        let currentStep = 0;
+        let tmModel, totalClasses;
+        let localStream = null;
+        let loopAnimationId = null;
+
+        // 챌린지 성공 여부 상태 객체 (중복 성공 방지 목적)
+        let challengeStatus = { 산성: false, 중성: false, 염기성: false };
+
+        // 로컬스토리지 기본 텍스트 세팅 데이터셋
+        let descriptions = {
+            acid: "산성 용액은 신맛이 나요.",
+            neutral: "중성은 산성과 염기성의 중간이에요.",
+            base: "염기성은 비누와 비슷한 성질이 있어요."
+        };
+        let detectiveName = "";
+
+        // 페이지 기동 초기 로드 공정
+        window.onload = function() {
+            restoreLocalStorageData();
+            lookupWebcams();
+        };
+
+        // 데이터 복구 및 화면 주입
+        function restoreLocalStorageData() {
+            if(localStorage.getItem("tm_detective_desc")) {
+                descriptions = JSON.parse(localStorage.getItem("tm_detective_desc"));
+            }
+            if(localStorage.getItem("tm_detective_name")) {
+                detectiveName = localStorage.getItem("tm_detective_name");
+                document.getElementById("detectiveName").value = detectiveName;
+            }
+            document.getElementById("acidText").value = descriptions.acid;
+            document.getElementById("neutralText").value = descriptions.neutral;
+            document.getElementById("baseText").value = descriptions.base;
+
+            if(localStorage.getItem("tm_detective_model_url")) {
+                document.getElementById("modelUrlInput").value = localStorage.getItem("tm_detective_model_url");
+            }
+        }
+
+        // 이름 입력 검증 및 이동
+        function saveNameAndGoNext() {
+            const nameInput = document.getElementById("detectiveName").value.trim();
+            if(!nameInput) {
+                alert("과학탐정의 이름을 입력해주세요!");
+                return;
+            }
+            detectiveName = nameInput;
+            localStorage.setItem("tm_detective_name", detectiveName);
+            document.getElementById("welcomeName").innerText = detectiveName;
+            goStep(1);
+        }
+
+        // 입력 텍스트 제어 및 자동저장 구현
+        function saveSentences() {
+            descriptions.acid = document.getElementById("acidText").value || "산성 성질을 가집니다.";
+            descriptions.neutral = document.getElementById("neutralText").value || "중성 성질을 가집니다.";
+            descriptions.base = document.getElementById("baseText").value || "염기성 성질을 가집니다.";
+            localStorage.setItem("tm_detective_desc", JSON.stringify(descriptions));
+        }
+
+        // 내비게이션 라우팅 제어함수
+        function goStep(stepNum) {
+            document.getElementById(`step${currentStep}`).classList.remove("active");
+            document.getElementById(`step${stepNum}`).classList.add("active");
+            currentStep = stepNum;
+
+            if(stepNum === 3) {
+                evaluateCertButtonVisibility();
+                startWebcamCapture();
+            } else {
+                stopWebcam();
+            }
+        }
+
+        // --- STT (Web Speech API) 음성제어 파트 ---
+        function startSTT(targetDomId) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                alert("이 브라우저는 구글 음성인식을 지원하지 않습니다. 크롬 브라우저를 이용해주세요.");
+                return;
+            }
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'ko-KR';
+            recognition.interimResults = false;
+
+            const triggerBtn = event.target;
+            triggerBtn.innerText = "🎙️ 듣는 중...";
+            triggerBtn.style.backgroundColor = "#ef4444";
+
+            recognition.onresult = function(eventObj) {
+                const speechResultText = eventObj.results[0][0].transcript;
+                document.getElementById(targetDomId).value = speechResultText;
+                if(targetDomId === 'detectiveName') {
+                    localStorage.setItem("tm_detective_name", speechResultText);
+                } else {
+                    saveSentences();
+                }
+            };
+
+            recognition.onerror = function() {
+                alert("소리가 잘 들리지 않았어요. 다시 마이크를 켜보세요!");
+            };
+
+            recognition.onend = function() {
+                triggerBtn.innerText = "🎤 음성 입력";
+                triggerBtn.style.backgroundColor = "#0ea5e9";
+            };
+
+            recognition.start();
+        }
+
+        // --- Teachable Machine 비동기 로더 연동 ---
+        async function loadTMModel() {
+            const inputModelUrl = document.getElementById("modelUrlInput").value.trim();
+            if(!inputModelUrl) { alert("Teachable Machine 링크를 올바르게 채워주세요!"); return; }
+
+            const badgeElement = document.getElementById("modelStatus");
+            badgeElement.innerText = "⏳ 인공지능 탐정 모델 구성 파일 분석 중...";
+            badgeElement.className = "status-badge";
+
+            try {
+                const modelJsonSpec = inputModelUrl + "model.json";
+                const metadataJsonSpec = inputModelUrl + "metadata.json";
+
+                tmModel = await tmImage.load(modelJsonSpec, metadataJsonSpec);
+                totalClasses = tmModel.getTotalClasses();
+
+                badgeElement.innerText = "✅ 모델 연결 완료";
+                badgeElement.classList.add("success");
+                localStorage.setItem("tm_detective_model_url", inputModelUrl);
+                document.getElementById("btnGoToStep3").style.display = "inline-block";
+            } catch(error) {
+                badgeElement.innerText = "❌ 연결 에러 (주소를 체크하세요)";
+                alert("모델 파일을 로드하지 못했습니다. 공유 링크가 정확한지, 클래스명이 알맞은지 재확인 바랍니다.");
+            }
+        }
+
+        // --- 카메라 디바이스 인프라 활성 제어 ---
+        async function lookupWebcams() {
+            try {
+                await navigator.mediaDevices.getUserMedia({ video: true });
+                const elements = await navigator.mediaDevices.enumerateDevices();
+                const camDevices = elements.filter(d => d.kind === 'videoinput');
+                const uiSelect = document.getElementById("cameraSelect");
+                uiSelect.innerHTML = "";
+                
+                camDevices.forEach((cam, idx) => {
+                    const opt = document.createElement("option");
+                    opt.value = cam.deviceId;
+                    opt.text = cam.label || `카메라 디바이스 ${idx + 1}`;
+                    uiSelect.appendChild(opt);
+                });
+            } catch (exception) {
+                console.error("카메라 장치 탐색 에러", exception);
+            }
+        }
+
+        async function startWebcamCapture() {
+            const videoContainer = document.getElementById("webcamVideo");
+            const activeCamId = document.getElementById("cameraSelect").value;
+            const mediaConfig = { video: activeCamId ? { deviceId: { exact: activeCamId } } : true };
+
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia(mediaConfig);
+                videoContainer.srcObject = localStream;
+                videoContainer.addEventListener('loadeddata', () => {
+                    executePredictionLoop();
+                });
+            } catch(e) {
+                alert("카메라 장치 화면을 열 수 없습니다. 브라우저 권한 설정을 점검해 주세요.");
+            }
+        }
+
+        function stopWebcam() {
+            if(loopAnimationId) cancelAnimationFrame(loopAnimationId);
+            if(localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+        }
+
+        function changeCamera() {
+            if(currentStep === 3) { stopWebcam(); startWebcamCapture(); }
+        }
+
+        // --- 실시간 예측 인공지능 분석 가동식 ---
+        async function executePredictionLoop() {
+            if(!localStream) return;
+            await analyzeFrameData();
+            loopAnimationId = requestAnimationFrame(executePredictionLoop);
+        }
+
+        async function analyzeFrameData() {
+            const videoSrc = document.getElementById("webcamVideo");
+            const rawPredictions = await tmModel.predict(videoSrc);
+            
+            const targetUiList = document.getElementById("probability-display-list");
+            targetUiList.innerHTML = "";
+
+            let topClassLabel = "";
+            let highestConfidence = 0;
+
+            for (let i = 0; i < totalClasses; i++) {
+                const labelName = rawPredictions[i].className;
+                const score = rawPredictions[i].probability;
+                const ratioPct = Math.round(score * 100);
+
+                if(score > highestConfidence) {
+                    highestConfidence = score;
+                    topClassLabel = labelName;
+                }
+
+                let colorSymbol = "❓";
+                let fillBarColor = "var(--primary)";
+                if(labelName.includes("산성")) { colorSymbol = "🩷"; fillBarColor = "var(--acid-color)"; }
+                if(labelName.includes("중성")) { colorSymbol = "💜"; fillBarColor = "var(--neutral-color)"; }
+                if(labelName.includes("염기성")) { colorSymbol = "💚"; fillBarColor = "var(--base-color)"; }
+
+                targetUiList.innerHTML += `
+                    <div style="font-size:1.1rem; margin-top:5px;"><strong>${colorSymbol} ${labelName}</strong>: ${ratioPct}%</div>
+                    <div class="progress-bar"><div class="progress-fill" style="width: ${ratioPct}%; background-color:${fillBarColor};"></div></div>
+                `;
+            }
+
+            // --- 판정 임계점 판독 제어 (요구사항: 70% 룰 반영) ---
+            const fxEmoji = document.getElementById("feedbackEmoji");
+            const fxTxt = document.getElementById("feedbackText");
+            const descCard = document.getElementById("resultCardDesc");
+            const wrapBox = document.getElementById("outputDisplay");
+
+            if (highestConfidence >= 0.70) {
+                let verified = false;
+
+                if(topClassLabel.includes("산성")) {
+                    fxEmoji.innerText = "🩷"; fxTxt.innerText = "🩷 산성 용액입니다!";
+                    descCard.innerText = descriptions.acid; verified = true; triggerChallengeSticker("산성");
+                } else if(topClassLabel.includes("중성")) {
+                    fxEmoji.innerText = "💜"; fxTxt.innerText = "💜 중성 용액입니다!";
+                    descCard.innerText = descriptions.neutral; verified = true; triggerChallengeSticker("중성");
+                } else if(topClassLabel.includes("염기성")) {
+                    fxEmoji.innerText = "💚"; fxTxt.innerText = "💚 염기성 용액입니다!";
+                    descCard.innerText = descriptions.base; verified = true; triggerChallengeSticker("염기성");
+                }
+
+                if(verified) {
+                    fxEmoji.classList.add("bounce");
+                    descCard.style.display = "block";
+                    wrapBox.classList.add("card-active");
+                }
+            } else {
+                // 70% 미만일 시 상시 분석 모드 디폴팅
+                fxEmoji.innerText = "🤔";
+                fxEmoji.classList.remove("bounce");
+                fxTxt.innerText = "분석 중입니다.\n용액을 카메라 가까이 보여주세요.";
+                descCard.style.display = "none";
+                wrapBox.classList.remove("card-active");
+            }
+        }
+
+        // --- 챌린지 획득 및 검증 제어 ---
+        function triggerChallengeSticker(natureKey) {
+            if(!challengeStatus[natureKey]) {
+                challengeStatus[natureKey] = true;
+                
+                // 딩동 효과음 발생
+                document.getElementById("sndSuccess").play().catch(e=>{});
+
+                // UI 스티커 연동 활성화
+                const idMap = natureKey === '산성' ? 'acid' : natureKey === '중성' ? 'neutral' : 'base';
+                const node = document.getElementById(`sticker-${idMap}`);
+                node.innerText = `🏆 ${natureKey} 완료`;
+                node.classList.add("complete");
+
+                // 최종 완료 상태 점검
+                evaluateCertButtonVisibility();
+            }
+        }
+
+        // 조건 완료 검사 (원할 때 넘어가는 수동 가이딩 방식)
+        function evaluateCertButtonVisibility() {
+            if(challengeStatus.산성 && challengeStatus.중성 && challengeStatus.염기성) {
+                document.getElementById("btnGoToCert").style.display = "inline-block";
+            } else {
+                document.getElementById("btnGoToCert").style.display = "none";
+            }
+        }
+
+        // 인증서 페이지로 이동 전환 처리
+        function goToCertificatePage() {
+            stopWebcam();
+            document.getElementById("certNameSlot").innerText = detectiveName;
+            goStep(4);
+            triggerCelebrationFx();
+        }
+
+        // 팡파레 스페셜 효과 연출 파트
+        function triggerCelebrationFx() {
+            document.getElementById("sndFanfare").play().catch(e=>{});
+            confetti({ particleCount: 160, spread: 85, origin: { y: 0.6 } });
+            setTimeout(() => { confetti({ particleCount: 110, spread: 70 }); }, 350);
+            setTimeout(() => { confetti({ particleCount: 110, spread: 110 }); }, 750);
+        }
+
+        // --- html2canvas 상장 이미지 저장 캡처 모듈 ---
+        function downloadCertificateImage() {
+            const captureArea = document.getElementById("certificateCaptureArea");
+            
+            html2canvas(captureArea, {
+                backgroundColor: "#fffbeb",
+                scale: 2.5 // 높은 가독성 및 프린트 화질 확보를 위해 배율 업그레이드
+            }).then(canvasNode => {
+                const anchor = document.createElement("a");
+                anchor.download = `${detectiveName}_과학탐정_인증서.png`;
+                anchor.href = canvasNode.toDataURL("image/png");
+                anchor.click();
+            }).catch(err => {
+                alert("인증서 캡처 이미지 변환 중 기술적 에러가 발생했습니다.");
+            });
+        }
+
+        // 유틸 제어 확장 인터페이스들
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) { document.documentElement.requestFullscreen(); } 
+            else { if (document.exitFullscreen) { document.exitFullscreen(); } }
+        }
+
+        function resetAllData() {
+            if(confirm("기록된 이름, 주소, 탐정 일지를 완전히 초기화하고 새로 시작할까요?")) {
+                stopWebcam();
+                localStorage.clear();
+                challengeStatus = { 산성: false, 중성: false, 염기성: false };
+                detectiveName = "";
+                
+                ['acid', 'neutral', 'base'].forEach(key => {
+                    const el = document.getElementById(`sticker-${key}`);
+                    if(el) el.classList.remove("complete");
+                });
+                document.getElementById("sticker-acid").innerText = "⚪ 산성 분석 전";
+                document.getElementById("sticker-neutral").innerText = "⚪ 중성 분석 전";
+                document.getElementById("sticker-base").innerText = "⚪ 염기성 분석 전";
+                document.getElementById("btnGoToCert").style.display = "none";
+                document.getElementById("detectiveName").value = "";
+
+                document.getElementById("modelUrlInput").value = "";
+                document.getElementById("modelStatus").innerText = "⏳ 모델 링크를 입력하고 버튼을 눌러주세요.";
+                document.getElementById("modelStatus").className = "status-badge";
+                document.getElementById("btnGoToStep3").style.display = "none";
+
+                restoreLocalStorageData();
+                goStep(0);
+            }
+        }
+    </script>
+</body>
+</html>
